@@ -11,6 +11,8 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    env:
+      HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +40,6 @@ jobs:
         if: ${{ env.HAS_TOKEN != 'true' }}
         shell: bash
         env:
-          HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./package.json').version")
