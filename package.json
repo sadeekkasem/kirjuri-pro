@@ -1,6 +1,6 @@
 {
   "name": "kirjuri-pro",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Kirjuri Pro - accounting assistant for accountants",
   "main": "src/main.js",
   "scripts": {

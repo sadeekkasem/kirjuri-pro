@@ -16,6 +16,23 @@ function sha512File(file) {
   });
 }
 
+// يقبل المفتاح حتى لو لُصق في سطر واحد أو بلا الترويسة
+function normalizePem(raw) {
+  const t = String(raw || '').replace(/\\n/g, '\n').trim();
+  const body = t.replace(/-----(BEGIN|END)[^-]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!body) throw new Error('UPDATE_SIGNING_KEY فارغ');
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+}
+// يتأكد أن المفتاح الخاص يطابق المفتاح العام المضمّن في التطبيق
+function checkSigningKey(raw, publicPem = UPDATE_PUBLIC_KEY) {
+  const pem = normalizePem(raw);
+  let key;
+  try { key = crypto.createPrivateKey(pem); } catch { throw new Error('UPDATE_SIGNING_KEY ليس مفتاحاً صالحاً — انسخ محتوى الملف كاملاً'); }
+  const probe = message('check', 'check');
+  if (!crypto.verify(null, probe, crypto.createPublicKey(publicPem), crypto.sign(null, probe, key))) throw new Error('UPDATE_SIGNING_KEY لا يطابق مفتاح التطبيق');
+  return pem;
+}
+
 function signUpdate(version, sha512, privatePem) {
   return crypto.sign(null, message(version, sha512), crypto.createPrivateKey(privatePem)).toString('base64');
 }
@@ -30,4 +47,4 @@ async function verifyUpdate(file, version, sigDoc, publicPem = UPDATE_PUBLIC_KEY
   return true;
 }
 
-module.exports = { UPDATE_PUBLIC_KEY, sha512File, signUpdate, verifyUpdate, message };
+module.exports = { normalizePem, checkSigningKey, UPDATE_PUBLIC_KEY, sha512File, signUpdate, verifyUpdate, message };

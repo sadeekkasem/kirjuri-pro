@@ -2,7 +2,7 @@
 // المفتاح الخاص يأتي من سر GitHub باسم UPDATE_SIGNING_KEY ولا يوجد في الكود.
 const fs = require('fs');
 const path = require('path');
-const { sha512File, signUpdate } = require('../src/core/updsig');
+const { sha512File, signUpdate, checkSigningKey } = require('../src/core/updsig');
 
 exports.default = async function (result) {
   const exe = result.artifactPaths.find((p) => /Setup-.*\.exe$/.test(p));
@@ -16,7 +16,7 @@ exports.default = async function (result) {
   const version = result.configuration.extraMetadata?.version || require('../package.json').version;
   const sha512 = await sha512File(exe);
   const out = exe + '.sig.json';
-  fs.writeFileSync(out, JSON.stringify({ version, file: path.basename(exe), sha512, sig: signUpdate(version, sha512, pem.replace(/\\n/g, '\n')) }, null, 2));
+  fs.writeFileSync(out, JSON.stringify({ version, file: path.basename(exe), sha512, sig: signUpdate(version, sha512, checkSigningKey(pem)) }, null, 2));
   console.log('  • update signed:', path.basename(out));
   return [out];
 };
