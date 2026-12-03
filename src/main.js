@@ -151,7 +151,7 @@ async function boot() {
 // ===== التحديث التلقائي (من إصدارات GitHub) =====
 const UPD = { state: 'idle', version: null, percent: 0, error: null, checked: null };
 let updater = null;
-function sendUpdate() { if (win && !win.isDestroyed()) win.webContents.send('update', UPD); }
+function sendUpdate() { if (win && !win.isDestroyed()) win.webContents.send('update', { ...UPD, current: app.getVersion(), enabled: !!updater }); }
 function startUpdater() {
   if (!app.isPackaged) return;
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch (_) { return; }
@@ -162,7 +162,12 @@ function startUpdater() {
   updater.on('update-not-available', () => { Object.assign(UPD, { state: 'latest', checked: new Date().toISOString() }); sendUpdate(); });
   updater.on('download-progress', (p) => { UPD.percent = Math.round(p.percent || 0); sendUpdate(); });
   updater.on('update-downloaded', (i) => { Object.assign(UPD, { state: 'ready', version: i.version, percent: 100 }); sendUpdate(); });
-  updater.on('error', (e) => { Object.assign(UPD, { state: 'error', error: String((e && e.message) || e).split('\n')[0].slice(0, 200) }); sendUpdate(); });
+  updater.on('error', (e) => {
+    const m = String((e && e.message) || e);
+    if (/No published versions|404|latest\.yml/i.test(m)) Object.assign(UPD, { state: 'latest', error: null, checked: new Date().toISOString() });
+    else Object.assign(UPD, { state: 'error', error: /ENOTFOUND|ETIMEDOUT|ECONNREFUSED|net::/i.test(m) ? 'لا يوجد اتصال بالإنترنت' : m.split('\n')[0].slice(0, 200) });
+    sendUpdate();
+  });
   const check = () => updater.checkForUpdates().catch(() => {});
   setTimeout(check, 15000);
   setInterval(check, 6 * 3600 * 1000);
@@ -211,7 +216,7 @@ h('auth:unlock', (pw, username) => {
 // ===== المستخدمون =====
 h('users:me', () => store.user);
 h('app:updateStatus', () => ({ ...UPD, current: app.getVersion(), enabled: !!updater }));
-h('app:checkUpdate', async () => { if (!updater) throw new Error('التحديث التلقائي يعمل في النسخة المثبّتة فقط'); await updater.checkForUpdates(); return UPD; });
+h('app:checkUpdate', async () => { if (!updater) throw new Error('التحديث التلقائي يعمل في النسخة المثبّتة فقط'); await updater.checkForUpdates().catch(() => {}); return { ...UPD, current: app.getVersion(), enabled: true }; });
 h('app:installUpdate', () => { if (!updater || UPD.state !== 'ready') throw new Error('لا يوجد تحديث جاهز'); setImmediate(() => updater.quitAndInstall(false, true)); return true; });
 h('users:list', () => store.listUsers());
 h('users:add', (u) => { store.addUser(u); return true; });
