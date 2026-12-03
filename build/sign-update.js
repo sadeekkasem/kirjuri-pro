@@ -9,7 +9,7 @@ exports.default = async function (result) {
   if (!exe) return [];
   const pem = process.env.UPDATE_SIGNING_KEY;
   if (!pem) {
-    if (process.env.GH_TOKEN) throw new Error('UPDATE_SIGNING_KEY مفقود: لن يُنشر تحديث بلا توقيع');
+    if (process.env.KJ_PUBLISH === '1') throw new Error('UPDATE_SIGNING_KEY مفقود: لن يُنشر تحديث بلا توقيع');
     console.log('  • update signature skipped (no key, not publishing)');
     return [];
   }
