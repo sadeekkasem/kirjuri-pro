@@ -37,7 +37,18 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN missing"; exit 1; fi
           if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "UPDATE_SIGNING_KEY missing — refusing to publish unsigned update"; exit 1; fi
           node -e "require('./src/core/updsig').checkSigningKey(process.env.UPDATE_SIGNING_KEY); console.log('signing key OK')"
+          # إزالة إصدارات ناقصة من محاولات سابقة (بلا latest.yml)
+          for t in v0.9.0 v0.9.1; do
+            if gh release view "$t" --repo sadeekkasem/kirjuri-pro-updates --json assets --jq '.assets[].name' 2>/dev/null | grep -q blockmap && ! gh release view "$t" --repo sadeekkasem/kirjuri-pro-updates --json assets --jq '.assets[].name' | grep -q latest.yml; then
+              gh release delete "$t" --repo sadeekkasem/kirjuri-pro-updates --cleanup-tag -y || true
+            fi
+          done
           npx electron-builder --win nsis --x64 --publish always
+          # يُنشر كمسودة أولاً، ثم يُعلن فقط بعد رفع كل الملفات بما فيها التوقيع
+          V=$(node -p "require('./package.json').version")
+          N=$(gh release view "v$V" --repo sadeekkasem/kirjuri-pro-updates --json assets --jq '[.assets[].name] | map(select(test("latest.yml|sig.json|Setup.*exe$"))) | length')
+          if [ "$N" != "3" ]; then echo "release incomplete ($N/3)"; exit 1; fi
+          gh release edit "v$V" --repo sadeekkasem/kirjuri-pro-updates --draft=false --latest
       - name: Private test build
         if: ${{ env.DO_PUBLISH != 'true' }}
         shell: bash

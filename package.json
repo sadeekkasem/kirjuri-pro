@@ -1,6 +1,6 @@
 {
   "name": "kirjuri-pro",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Kirjuri Pro - accounting assistant for accountants",
   "main": "src/main.js",
   "scripts": {
@@ -79,7 +79,7 @@
         "provider": "github",
         "owner": "sadeekkasem",
         "repo": "kirjuri-pro-updates",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ],
     "copyright": "Copyright © 2026 Sadeek Trablsia",
