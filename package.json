@@ -1,6 +1,6 @@
 {
   "name": "kirjuri-pro",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Kirjuri Pro - تطبيق المحاسب الذكي",
   "main": "src/main.js",
   "scripts": {

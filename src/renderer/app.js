@@ -1472,10 +1472,22 @@ async function refreshOwnerNav() {
 async function renderOwner(main) {
   const o = await api('owner:state');
   if (!o.owner) { main.innerHTML = '<div class="empty">هذه الصفحة لصاحب التطبيق فقط</div>'; return; }
-  const list = await api('owner:list');
+  const [list, sm] = await Promise.all([api('owner:list'), api('owner:summary')]);
   const planName = { starter: 'Starter — 5 عملاء', pro: 'Pro — 25 عميلاً', office: 'Office — بلا حد' };
   const today = new Date().toISOString().slice(0, 10);
+  const C = { ok: 'var(--good, #16a34a)', warn: '#d97706', bad: 'var(--bad, #dc2626)' };
+  const stat = (n, l, cls = '') => `<div class="stat"><b style="color:${C[cls] || 'var(--text)'}">${n}</b><span>${l}</span></div>`;
+  const expRow = (r, past) => `<tr><td class="notr"><b>${esc(r.name)}</b></td><td class="num notr">${esc(r.email || '')}</td><td>${esc(r.plan)}</td>
+      <td class="num">${esc(r.expires)}</td><td class="num">${r.reminded_at ? esc(r.reminded_at.slice(0, 10)) : '—'}</td>
+      <td style="white-space:nowrap">${r.email ? `<button class="small ghost" data-owremind="${esc(r.id)}">${past ? 'إرسال إشعار انتهاء' : 'إرسال تذكير'}</button>` : ''}
+        <button class="small" data-owrenew="${esc(r.id)}" ${o.keyLoaded ? '' : 'disabled title="اختر ملف المفتاح الخاص أولاً"'}>تجديد</button></td></tr>`;
   main.innerHTML = `<h2>إصدار تراخيص للعملاء</h2>
+    <div class="stats" style="margin-bottom:14px">
+      ${stat(sm.customers, 'المشتركون')}${stat(sm.active, 'تراخيص سارية', 'ok')}${stat(sm.expiring.length, 'تنتهي خلال 30 يوماً', sm.expiring.length ? 'warn' : '')}
+      ${stat(sm.expired, 'منتهية', sm.expired ? 'bad' : '')}${stat(fmt(sm.revenueYear) + ' €', 'المقبوض ' + esc(sm.year))}${stat(fmt(sm.revenue) + ' €', 'المقبوض الكلي')}
+    </div>
+    ${sm.expiring.length ? `<h3>تنتهي قريباً</h3><table><tr><th>العميل</th><th>الإيميل</th><th>الخطة</th><th>ينتهي</th><th>آخر تذكير</th><th></th></tr>${sm.expiring.map((r) => expRow(r, false)).join('')}</table>` : ''}
+    ${sm.lapsed.length ? `<h3>منتهية ولم تُجدّد</h3><table><tr><th>العميل</th><th>الإيميل</th><th>الخطة</th><th>انتهى</th><th>آخر تذكير</th><th></th></tr>${sm.lapsed.map((r) => expRow(r, true)).join('')}</table>` : ''}
     <div class="card" style="max-width:820px">
       <div class="kv"><span>المفتاح الخاص</span><span>${o.keyLoaded ? '<span class="pill approved">محمّل لهذه الجلسة</span>' : '<span class="pill review">غير محمّل</span>'}</span></div>
       <div style="display:flex;gap:8px;margin-top:8px">
@@ -1490,16 +1502,17 @@ async function renderOwner(main) {
         <div><label>الإيميل</label><input id="ow_email" dir="ltr"></div>
         <div><label>الخطة</label><select id="ow_plan">${Object.entries(planName).map(([k, v]) => `<option value="${k}" ${k === 'pro' ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div><label>المدة</label><select id="ow_months"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12" selected>سنة</option><option value="24">سنتان</option><option value="0">بلا انتهاء</option></select></div>
-        <div style="grid-column:1/-1"><label>ملاحظة (مثلاً: دفع 199 € بتاريخ ...)</label><input id="ow_note"></div>
+        <div><label>المبلغ المقبوض €</label><input id="ow_price" type="number" step="0.01" min="0"></div>
+        <div><label>ملاحظة (مثلاً: تحويل بنكي بتاريخ ...)</label><input id="ow_note"></div>
       </div>
       <button id="ow_issue" style="margin-top:10px" ${o.keyLoaded ? '' : 'disabled'}>إصدار المفتاح</button>
       <div id="ow_out"></div>
     </div>
     <h3>التراخيص المُصدرة (${list.length})</h3>
     ${list.length ? `<table><tr><th>العميل</th><th>الإيميل</th><th>الخطة</th><th>ينتهي</th><th>الحالة</th><th>أُرسل</th><th></th></tr>
-    ${list.map((r) => `<tr><td class="notr"><b>${esc(r.name)}</b>${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td class="num notr">${esc(r.email || '')}</td>
+    ${list.map((r) => `<tr class="${r.renewed_by ? 'muted' : ''}"><td class="notr"><b>${esc(r.name)}</b>${r.price ? ` <span class="muted">${fmt(r.price)} €</span>` : ''}${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td class="num notr">${esc(r.email || '')}</td>
       <td>${esc(r.plan)}</td><td class="num">${esc(r.expires || 'بلا انتهاء')}</td>
-      <td>${!r.expires || r.expires >= today ? '<span class="pill approved">ساري</span>' : '<span class="pill rejected">منتهٍ</span>'}</td>
+      <td>${r.renewed_by ? '<span class="pill">جُدّد</span>' : !r.expires || r.expires >= today ? '<span class="pill approved">ساري</span>' : '<span class="pill rejected">منتهٍ</span>'}</td>
       <td class="num">${esc((r.sent_at || '').slice(0, 10))}</td>
       <td style="white-space:nowrap"><button class="small ghost" data-owcopy="${esc(r.id)}">نسخ المفتاح</button> ${r.email ? `<button class="small ghost" data-owsend="${esc(r.id)}">إرسال بالإيميل</button>` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">لم تُصدر تراخيص بعد</div>'}
@@ -1508,7 +1521,7 @@ async function renderOwner(main) {
   if ($('#ow_forget')) $('#ow_forget').onclick = async () => { await api('owner:forgetKey'); render(); };
   $('#ow_issue').onclick = async () => {
     try {
-      const r = await api('owner:issue', { name: $('#ow_name').value, email: $('#ow_email').value, plan: $('#ow_plan').value, months: $('#ow_months').value, note: $('#ow_note').value });
+      const r = await api('owner:issue', { name: $('#ow_name').value, email: $('#ow_email').value, plan: $('#ow_plan').value, months: $('#ow_months').value, note: $('#ow_note').value, price: $('#ow_price').value });
       try { await navigator.clipboard.writeText(r.key); } catch (_) {}
       toast('صدر المفتاح ونُسخ');
       await renderOwner(main);
@@ -1516,5 +1529,21 @@ async function renderOwner(main) {
     } catch (err) { fail(err); }
   };
   main.querySelectorAll('[data-owcopy]').forEach((b) => { b.onclick = async () => { const r = list.find((x) => x.id === b.dataset.owcopy); try { await navigator.clipboard.writeText(r.license_key); toast('نُسخ المفتاح'); } catch (err) { fail(err); } }; });
+  main.querySelectorAll('[data-owremind]').forEach((b) => { b.onclick = async () => { try { await api('owner:remind', b.dataset.owremind); toast('أُرسل التذكير'); render(); } catch (err) { fail(err); } }; });
+  main.querySelectorAll('[data-owrenew]').forEach((b) => { b.onclick = async () => {
+    const r = list.find((x) => x.id === b.dataset.owrenew);
+    const v = await ask({ title: 'تجديد ترخيص ' + r.name, html: `<div class="muted">إن لم يكن الترخيص قد انتهى، تبدأ المدة الجديدة من ${esc(r.expires || '')}، فلا يخسر العميل أيامه.</div>`, fields: [
+      { name: 'plan', label: 'الخطة', type: 'select', options: Object.entries(planName), value: r.plan },
+      { name: 'months', label: 'المدة', type: 'select', options: [['1', 'شهر'], ['3', '3 أشهر'], ['6', '6 أشهر'], ['12', 'سنة'], ['24', 'سنتان']], value: '12' },
+      { name: 'price', label: 'المبلغ المقبوض €', type: 'number' }, { name: 'note', label: 'ملاحظة' }], ok: 'تجديد' });
+    if (!v) return;
+    try {
+      const n = await api('owner:renew', r.id, { ...v, months: Number(v.months) });
+      try { await navigator.clipboard.writeText(n.key); } catch (_) {}
+      toast(`جُدّد حتى ${n.expires} ونُسخ المفتاح الجديد`);
+      await renderOwner(main);
+      if (r.email && await ask({ title: 'إرسال المفتاح الجديد للعميل بالإيميل؟', ok: 'إرسال' })) { await api('owner:send', n.id); toast('أُرسل المفتاح للعميل'); render(); }
+    } catch (err) { fail(err); }
+  }; });
   main.querySelectorAll('[data-owsend]').forEach((b) => { b.onclick = async () => { try { await api('owner:send', b.dataset.owsend); toast('أُرسل المفتاح للعميل'); render(); } catch (err) { fail(err); } }; });
 }

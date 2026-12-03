@@ -23,6 +23,8 @@ assert.strictEqual(L.issueLicense({ name: 'X', plan: 'office', months: 0 }, pem)
 assert.throws(() => L.issueLicense({ name: '', plan: 'pro', months: 12 }, pem), /اسم العميل/);
 assert.throws(() => L.issueLicense({ name: 'X', plan: 'gold', months: 12 }, pem), /خطة/);
 assert.throws(() => L.issueLicense({ name: 'X', email: 'bad', plan: 'pro', months: 12 }, pem), /الإيميل/);
+const rn = L.issueLicense({ name: 'X', plan: 'pro', months: 12 }, pem, '2026-12-03', '2027-01-15').payload;
+assert.deepStrictEqual([rn.issued, rn.expires], ['2026-12-03', '2028-01-15']); // التجديد يبدأ من نهاية القديم
 console.log('✓ إصدار مفتاح بالاسم والإيميل والخطة والمدة');
 
 const fakeStore = (val) => ({ getSetting: (k) => (k === 'license_key' ? val : k === 'trial_start' ? '2026-12-01' : null), setSetting() {} });

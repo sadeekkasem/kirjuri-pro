@@ -181,7 +181,7 @@ const VIEWER_OK = new Set(('app:state settings:get ai:get ai:stats shell:openUrl
   'accounts:list vat:rates audit:list reports:get reports:saveCsv shell:openRoot shell:openClientInbox shell:openFile dialog:pickFile users:me users:changeMyPassword ' +
   'payroll:settings payroll:employees payroll:list payroll:preview payroll:pdf payroll:summary app:updateStatus app:checkUpdate app:installUpdate owner:state').split(' '));
 const ADMIN_ONLY = new Set(('ai:set ai:clearKey license:activate email:setConfig email:clearPass email:msStart email:msDisconnect backup:restore ' +
-  'users:list users:add users:update users:resetPassword periods:unlock annual:close payroll:saveSettings owner:loadKey owner:issue owner:list owner:send').split(' '));
+  'users:list users:add users:update users:resetPassword periods:unlock annual:close payroll:saveSettings owner:loadKey owner:issue owner:list owner:send owner:renew owner:summary owner:remind').split(' '));
 function checkRole(name) {
   if (name.startsWith('auth:') || name === 'app:state' || !store || !store.isUnlocked() || !store.user) return;
   const r = store.user.role;
@@ -378,7 +378,21 @@ h('license:activate', (key) => L.activate(store, key));
 let ownerPem = null;
 const needOwner = () => { if (!L.isOwner(store)) throw new Error('هذه الصفحة لصاحب التطبيق فقط'); };
 const ISSUED_SQL = `CREATE TABLE IF NOT EXISTS issued_licenses (id TEXT PRIMARY KEY, name TEXT, email TEXT, plan TEXT, expires TEXT, issued TEXT, license_key TEXT, note TEXT, sent_at TEXT, created_at TEXT DEFAULT (datetime('now')))`;
-const issuedDb = () => { store.master.exec(ISSUED_SQL); return store.master; };
+const ISSUED_COLS = { price: 'REAL', reminded_at: 'TEXT', renewed_by: 'TEXT', renewed_from: 'TEXT' };
+function ensureIssued(db) {
+  db.exec(ISSUED_SQL);
+  const have = new Set(all(db, 'PRAGMA table_info(issued_licenses)').map((c) => c.name));
+  for (const [c, t] of Object.entries(ISSUED_COLS)) if (!have.has(c)) db.exec(`ALTER TABLE issued_licenses ADD COLUMN ${c} ${t}`);
+}
+const issuedDb = () => { ensureIssued(store.master); return store.master; };
+const priceOf = (v) => { const n = Number(String(v ?? '').replace(',', '.')); if (v !== '' && v != null && (!Number.isFinite(n) || n < 0)) throw new Error('المبلغ غير صحيح'); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+function insertIssued(payload, key, o, from = null) {
+  store.withMaster((db) => {
+    ensureIssued(db);
+    run(db, 'INSERT INTO issued_licenses(id,name,email,plan,expires,issued,license_key,note,price,renewed_from) VALUES(?,?,?,?,?,?,?,?,?,?)', [payload.id, payload.name, payload.email, payload.plan, payload.expires, payload.issued, key, String(o.note || '').trim(), priceOf(o.price), from]);
+    if (from) run(db, 'UPDATE issued_licenses SET renewed_by=? WHERE id=?', [payload.id, from]);
+  });
+}
 h('owner:state', () => ({ owner: L.isOwner(store), keyLoaded: !!ownerPem }));
 h('owner:loadKey', async () => {
   needOwner();
@@ -391,10 +405,64 @@ h('owner:forgetKey', () => { ownerPem = null; return true; });
 h('owner:issue', (o) => {
   needOwner();
   if (!ownerPem) throw new Error('اختر ملف المفتاح الخاص أولاً');
+  priceOf(o.price);
   const { payload, key } = L.issueLicense(o, ownerPem);
-  store.withMaster((db) => { db.exec(ISSUED_SQL); run(db, 'INSERT INTO issued_licenses(id,name,email,plan,expires,issued,license_key,note) VALUES(?,?,?,?,?,?,?,?)', [payload.id, payload.name, payload.email, payload.plan, payload.expires, payload.issued, key, String(o.note || '').trim()]); });
+  insertIssued(payload, key, o);
   store.masterAudit(null, 'license_issue', `${payload.name} ${payload.plan} ${payload.expires || 'never'}`);
   return { ...payload, key };
+});
+// تجديد: مفتاح جديد لنفس العميل، يبدأ من تاريخ انتهاء القديم إن لم يكن قد انتهى
+h('owner:renew', (id, o = {}) => {
+  needOwner();
+  if (!ownerPem) throw new Error('اختر ملف المفتاح الخاص أولاً');
+  const r = get(issuedDb(), 'SELECT * FROM issued_licenses WHERE id=?', [id]);
+  if (!r) throw new Error('الترخيص غير موجود');
+  if (r.renewed_by) throw new Error('هذا الترخيص جُدّد مسبقاً');
+  const today = new Date().toISOString().slice(0, 10);
+  const start = r.expires && r.expires > today ? r.expires : today;
+  priceOf(o.price);
+  const { payload, key } = L.issueLicense({ name: r.name, email: r.email, plan: o.plan || r.plan, months: o.months ?? 12 }, ownerPem, today, start);
+  insertIssued(payload, key, { note: o.note || `تجديد ${r.expires || ''}`.trim(), price: o.price }, r.id);
+  store.masterAudit(null, 'license_renew', `${r.name} → ${payload.expires || 'never'}`);
+  return { ...payload, key };
+});
+if (process.env.KJ_SMOKE) global.__seedOwner = () => store.withMaster((db) => {
+  ensureIssued(db);
+  const d = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const rows = [['a1', 'Tilitoimisto Laine', 'info@laine.fi', 'pro', d(12), 199], ['a2', 'Kirjanpito Nieminen', 'toimisto@nieminen.fi', 'office', d(200), 499], ['a3', 'Ravintola Alsham Oy', 'alsham@example.fi', 'starter', d(-20), 79]];
+  for (const r of rows) run(db, 'INSERT OR IGNORE INTO issued_licenses(id,name,email,plan,expires,issued,license_key,price) VALUES(?,?,?,?,?,?,?,?)', [r[0], r[1], r[2], r[3], r[4], d(-300), 'KJR1-demo', r[5]]);
+});
+h('owner:summary', () => {
+  needOwner();
+  const db = issuedDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const cur = all(db, 'SELECT * FROM issued_licenses WHERE renewed_by IS NULL');
+  const year = today.slice(0, 4);
+  return {
+    customers: new Set(cur.map((r) => (r.email || r.name).toLowerCase())).size,
+    active: cur.filter((r) => !r.expires || r.expires >= today).length,
+    expired: cur.filter((r) => r.expires && r.expires < today).length,
+    expiring: cur.filter((r) => r.expires && r.expires >= today && r.expires <= soon).sort((a, b) => a.expires.localeCompare(b.expires)),
+    lapsed: cur.filter((r) => r.expires && r.expires < today).sort((a, b) => b.expires.localeCompare(a.expires)).slice(0, 20),
+    revenue: get(db, 'SELECT COALESCE(SUM(price),0) s FROM issued_licenses').s,
+    revenueYear: get(db, 'SELECT COALESCE(SUM(price),0) s FROM issued_licenses WHERE substr(created_at,1,4)=?', [year]).s,
+    year,
+  };
+});
+h('owner:remind', async (id) => {
+  needOwner();
+  const r = get(issuedDb(), 'SELECT * FROM issued_licenses WHERE id=?', [id]);
+  if (!r) throw new Error('الترخيص غير موجود');
+  if (!r.email) throw new Error('لا يوجد إيميل لهذا العميل');
+  if (!mailer.configured()) throw new Error('إرسال الإيميل غير مضبوط');
+  const exp = r.expires ? r.expires.split('-').reverse().join('.') : '';
+  const past = r.expires && r.expires < new Date().toISOString().slice(0, 10);
+  await mailer.send({ to: r.email, subject: past ? 'Kirjuri Pro — lisenssi on päättynyt / انتهى الترخيص' : 'Kirjuri Pro — lisenssin uusiminen / تجديد الترخيص',
+    text: `Hei ${r.name},\n\n${past ? `Kirjuri Pro -lisenssisi päättyi ${exp}. Tietosi ovat tallessa ja raportit käytettävissä, mutta kirjaus ja laskutus on estetty.` : `Kirjuri Pro -lisenssisi päättyy ${exp}.`}\nUusi lisenssi vastaamalla tähän viestiin.\n\n` +
+      `مرحباً ${r.name}،\n${past ? `انتهى ترخيص Kirjuri Pro بتاريخ ${exp}. بياناتك محفوظة والتقارير متاحة، لكن الترحيل والفوترة متوقفان.` : `ينتهي ترخيص Kirjuri Pro بتاريخ ${exp}.`}\nللتجديد ردّ على هذه الرسالة.\n` });
+  store.withMaster((db) => run(db, "UPDATE issued_licenses SET reminded_at=datetime('now') WHERE id=?", [id]));
+  return true;
 });
 h('owner:list', () => { needOwner(); return all(issuedDb(), 'SELECT * FROM issued_licenses ORDER BY created_at DESC'); });
 h('owner:send', async (id) => {

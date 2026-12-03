@@ -139,7 +139,10 @@ module.exports = async function smoke(win, folders) {
     // 0.8: صفحة إصدار التراخيص للمالك
     await js(`return (await window.kj.call('license:activate', 'KJR1-eyJpZCI6IjJmOGUxZjU1N2RlNCIsIm5hbWUiOiJTYWRlZWsgVHJhYmxzaWEiLCJlbWFpbCI6InNhZGVlay5sYXNrdUBnbWFpbC5jb20iLCJwbGFuIjoib2ZmaWNlIiwiZXhwaXJlcyI6bnVsbCwiaXNzdWVkIjoiMjAyNi0xMi0wMiJ9.-wBk1ClYwTXxGD_kQST8RPRC31sklzUN6n-5V-kUvyQA9tNWcPfKWI_AUHsx8pr3qPfOTKd-BPbMaZIkkyd1AA')).ok`);
     await click('[data-nav="license"]'); await wait(800);
-    await click('[data-nav="owner"]'); await wait(1000);
+    await click('[data-nav="owner"]'); await wait(800);
+    await js(`await window.kj.call('owner:list')`);
+    global.__seedOwner && global.__seedOwner();
+    await click('[data-nav="users"]'); await wait(300); await click('[data-nav="owner"]'); await wait(1000);
     await shot('18_owner');
     await click('[data-nav="email"]'); await wait(1200);
     await js(`document.querySelector('input[name="e_auth"][value="ms"]').click()`); await wait(300); await shot('06b2_email_ms'); await js(`document.querySelector('input[name="e_auth"][value="password"]').click()`);

@@ -100,14 +100,14 @@ function addMonths(date, months) {
   d.setUTCDate(Math.min(day, last));
   return d.toISOString().slice(0, 10);
 }
-function issueLicense({ name, email, plan, months }, pem, today = new Date().toISOString().slice(0, 10)) {
+function issueLicense({ name, email, plan, months }, pem, today = new Date().toISOString().slice(0, 10), from = today) {
   name = String(name || '').trim(); email = String(email || '').trim().toLowerCase();
   if (!name) throw new Error('اسم العميل مطلوب');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('عنوان الإيميل غير صحيح');
   if (!PLANS[plan]) throw new Error('خطة غير معروفة');
   const m = Number(months) || 0;
   if (m < 0 || m > 120) throw new Error('المدة بالأشهر غير صحيحة');
-  const payload = { id: crypto.randomBytes(6).toString('hex'), name, email, plan, expires: m > 0 ? addMonths(today, m) : null, issued: today };
+  const payload = { id: crypto.randomBytes(6).toString('hex'), name, email, plan, expires: m > 0 ? addMonths(from, m) : null, issued: today };
   return { payload, key: signLicense(payload, pem) };
 }
 
