@@ -49,6 +49,10 @@ jobs:
           N=$(gh release view "v$V" --repo sadeekkasem/kirjuri-pro-updates --json assets --jq '[.assets[].name] | map(select(test("latest.yml|sig.json|Setup.*exe$"))) | length')
           if [ "$N" != "3" ]; then echo "release incomplete ($N/3)"; exit 1; fi
           gh release edit "v$V" --repo sadeekkasem/kirjuri-pro-updates --draft=false --latest
+          # حذف أي مسودات متبقية بنفس الرقم
+          for id in $(gh api repos/sadeekkasem/kirjuri-pro-updates/releases --jq ".[] | select(.draft and .tag_name==\"v$V\") | .id"); do
+            gh api -X DELETE repos/sadeekkasem/kirjuri-pro-updates/releases/$id || true
+          done
       - name: Private test build
         if: ${{ env.DO_PUBLISH != 'true' }}
         shell: bash
