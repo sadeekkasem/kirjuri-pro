@@ -1,11 +1,11 @@
 {
   "name": "kirjuri-pro",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Kirjuri Pro - تطبيق المحاسب الذكي",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/core.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/phase4.test.js && node test/phase5.test.js && node test/phase6.test.js && node test/phase7.test.js",
+    "test": "node test/core.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/phase4.test.js && node test/phase5.test.js && node test/phase6.test.js && node test/phase7.test.js && node test/phase8.test.js",
     "dist": "electron-builder --win",
     "release": "electron-builder --win nsis --x64 --publish always"
   },

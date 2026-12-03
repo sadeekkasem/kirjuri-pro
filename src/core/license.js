@@ -77,4 +77,38 @@ function checkClientLimit(store, currentCount) {
   if (s.maxClients != null && currentCount >= s.maxClients) throw new Error(`خطة ${PLANS[s.plan].ar} تسمح بـ ${s.maxClients} عملاء. رقِّ الترخيص لإضافة المزيد.`);
 }
 
-module.exports = { PUBLIC_KEY, PLANS, TRIAL_DAYS, signLicense, parseLicense, status, activate, requireActive, checkClientLimit };
+// ===== إصدار التراخيص (للمالك فقط) =====
+// الصفحة تظهر فقط لمن فعّل ترخيص المالك، والإصدار نفسه مستحيل بدون المفتاح الخاص المطابق
+const OWNER_IDS = ['2f8e1f557de4'];
+function isOwner(store) {
+  const st = status(store);
+  return !!(st.license && OWNER_IDS.includes(st.license.id) && st.active);
+}
+function checkPrivateKey(pem) {
+  let key;
+  try { key = crypto.createPrivateKey(pem); } catch { throw new Error('هذا ليس ملف مفتاح خاص صالح'); }
+  const probe = Buffer.from('kirjuri-owner-check');
+  const ok = crypto.verify(null, probe, crypto.createPublicKey(PUBLIC_KEY), crypto.sign(null, probe, key));
+  if (!ok) throw new Error('المفتاح الخاص لا يطابق هذا التطبيق');
+  return pem;
+}
+function addMonths(date, months) {
+  const d = new Date(date + 'T12:00:00Z');
+  const day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString().slice(0, 10);
+}
+function issueLicense({ name, email, plan, months }, pem, today = new Date().toISOString().slice(0, 10)) {
+  name = String(name || '').trim(); email = String(email || '').trim().toLowerCase();
+  if (!name) throw new Error('اسم العميل مطلوب');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('عنوان الإيميل غير صحيح');
+  if (!PLANS[plan]) throw new Error('خطة غير معروفة');
+  const m = Number(months) || 0;
+  if (m < 0 || m > 120) throw new Error('المدة بالأشهر غير صحيحة');
+  const payload = { id: crypto.randomBytes(6).toString('hex'), name, email, plan, expires: m > 0 ? addMonths(today, m) : null, issued: today };
+  return { payload, key: signLicense(payload, pem) };
+}
+
+module.exports = { OWNER_IDS, isOwner, checkPrivateKey, issueLicense, addMonths, PUBLIC_KEY, PLANS, TRIAL_DAYS, signLicense, parseLicense, status, activate, requireActive, checkClientLimit };

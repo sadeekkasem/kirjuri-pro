@@ -179,9 +179,9 @@ const VIEWER_OK = new Set(('app:state settings:get ai:get ai:stats shell:openUrl
   'inv:next inv:customers inv:list inv:preview license:status docs:insights insights:anomalies assistant:ask client:card clients:list dashboard email:getConfig ' +
   'backup:list email:log bank:list bank:suggest followup:missing followup:draft docs:list docs:get docs:validate docs:empty unassigned:list vouchers:list periods:list ' +
   'accounts:list vat:rates audit:list reports:get reports:saveCsv shell:openRoot shell:openClientInbox shell:openFile dialog:pickFile users:me users:changeMyPassword ' +
-  'payroll:settings payroll:employees payroll:list payroll:preview payroll:pdf payroll:summary app:updateStatus app:checkUpdate app:installUpdate').split(' '));
+  'payroll:settings payroll:employees payroll:list payroll:preview payroll:pdf payroll:summary app:updateStatus app:checkUpdate app:installUpdate owner:state').split(' '));
 const ADMIN_ONLY = new Set(('ai:set ai:clearKey license:activate email:setConfig email:clearPass email:msStart email:msDisconnect backup:restore ' +
-  'users:list users:add users:update users:resetPassword periods:unlock annual:close payroll:saveSettings').split(' '));
+  'users:list users:add users:update users:resetPassword periods:unlock annual:close payroll:saveSettings owner:loadKey owner:issue owner:list owner:send').split(' '));
 function checkRole(name) {
   if (name.startsWith('auth:') || name === 'app:state' || !store || !store.isUnlocked() || !store.user) return;
   const r = store.user.role;
@@ -223,7 +223,7 @@ h('users:add', (u) => { store.addUser(u); return true; });
 h('users:update', (name, patch) => { store.updateUser(name, patch); return true; });
 h('users:resetPassword', (name, pw) => { store.setPassword(name, pw); return true; });
 h('users:changeMyPassword', (oldPw, newPw) => { store.setPassword(store.user.username, newPw, oldPw); return true; });
-h('auth:lock', () => { store.lock(); return true; });
+h('auth:lock', () => { ownerPem = null; store.lock(); return true; });
 
 h('settings:get', () => ({ hasKey: !!getApiKey(), provider: aiProvider() }));
 
@@ -374,6 +374,43 @@ h('inv:issue', async (clientId, form, sendEmail) => {
 // ===== الترخيص =====
 h('license:status', () => ({ ...L.status(store), plans: L.PLANS, trialDays: L.TRIAL_DAYS }));
 h('license:activate', (key) => L.activate(store, key));
+// ===== إصدار التراخيص (المالك فقط) =====
+let ownerPem = null;
+const needOwner = () => { if (!L.isOwner(store)) throw new Error('هذه الصفحة لصاحب التطبيق فقط'); };
+const ISSUED_SQL = `CREATE TABLE IF NOT EXISTS issued_licenses (id TEXT PRIMARY KEY, name TEXT, email TEXT, plan TEXT, expires TEXT, issued TEXT, license_key TEXT, note TEXT, sent_at TEXT, created_at TEXT DEFAULT (datetime('now')))`;
+const issuedDb = () => { store.master.exec(ISSUED_SQL); return store.master; };
+h('owner:state', () => ({ owner: L.isOwner(store), keyLoaded: !!ownerPem }));
+h('owner:loadKey', async () => {
+  needOwner();
+  const r = await dialog.showOpenDialog(win, { title: 'اختر ملف المفتاح الخاص', filters: [{ name: 'PEM', extensions: ['pem', 'key', 'txt'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return false;
+  ownerPem = L.checkPrivateKey(fs.readFileSync(r.filePaths[0], 'utf8'));
+  return true;
+});
+h('owner:forgetKey', () => { ownerPem = null; return true; });
+h('owner:issue', (o) => {
+  needOwner();
+  if (!ownerPem) throw new Error('اختر ملف المفتاح الخاص أولاً');
+  const { payload, key } = L.issueLicense(o, ownerPem);
+  store.withMaster((db) => { db.exec(ISSUED_SQL); run(db, 'INSERT INTO issued_licenses(id,name,email,plan,expires,issued,license_key,note) VALUES(?,?,?,?,?,?,?,?)', [payload.id, payload.name, payload.email, payload.plan, payload.expires, payload.issued, key, String(o.note || '').trim()]); });
+  store.masterAudit(null, 'license_issue', `${payload.name} ${payload.plan} ${payload.expires || 'never'}`);
+  return { ...payload, key };
+});
+h('owner:list', () => { needOwner(); return all(issuedDb(), 'SELECT * FROM issued_licenses ORDER BY created_at DESC'); });
+h('owner:send', async (id) => {
+  needOwner();
+  const r = get(issuedDb(), 'SELECT * FROM issued_licenses WHERE id=?', [id]);
+  if (!r) throw new Error('الترخيص غير موجود');
+  if (!r.email) throw new Error('لا يوجد إيميل لهذا العميل');
+  if (!mailer.configured()) throw new Error('إرسال الإيميل غير مضبوط');
+  const plan = { starter: 'Starter (5)', pro: 'Pro (25)', office: 'Office' }[r.plan] || r.plan;
+  const exp = r.expires ? r.expires.split('-').reverse().join('.') : '—';
+  await mailer.send({ to: r.email, subject: 'Kirjuri Pro — lisenssiavain / مفتاح الترخيص',
+    text: `Hei ${r.name},\n\nKiitos Kirjuri Pro -tilauksesta. Lisenssisi:\nPaketti: ${plan}\nVoimassa: ${exp}\n\nAktivointi: avaa Kirjuri Pro → «Lisenssi» → liitä avain → «Aktivoi».\n\n` +
+      `مرحباً ${r.name}،\nشكراً لاشتراكك في Kirjuri Pro. للتفعيل: افتح التطبيق ← «الترخيص» ← الصق المفتاح ← «تفعيل».\n\n${r.license_key}\n\nAsennus / التحميل:\nhttps://github.com/sadeekkasem/kirjuri-pro-updates/releases/latest\n` });
+  store.withMaster((db) => run(db, "UPDATE issued_licenses SET sent_at=datetime('now') WHERE id=?", [id]));
+  return true;
+});
 
 // ===== التنبيهات =====
 h('docs:insights', (clientId, doc, docId) => I.docInsights(store, clientId, doc, docId));

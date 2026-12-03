@@ -116,6 +116,7 @@ async function showApp() {
   $('#app').classList.remove('hidden');
   S.me = await api('users:me');
   api('app:updateStatus').then(showUpdate).catch(() => {});
+  refreshOwnerNav();
   document.body.dataset.role = (S.me && S.me.role) || 'admin';
   const ub = $('#userBadge'); if (ub && S.me) ub.textContent = `${S.me.display || S.me.username} · ${ROLE_LABEL[S.me.role] || ''}`;
   await refreshSidebar();
@@ -163,6 +164,7 @@ function render() {
   if (S.view === 'ai') return renderAI(main).catch(fail);
   if (S.view === 'license') return renderLicense(main).catch(fail);
   if (S.view === 'users') return renderUsers(main).catch(fail);
+  if (S.view === 'owner') return renderOwner(main).catch(fail);
   if (S.view === 'client') return renderClient(main).catch(fail);
 }
 
@@ -1008,9 +1010,10 @@ async function renderLicense(main) {
       <table><tr><th>الخطة</th><th>عدد العملاء</th></tr>${Object.entries(st.plans).map(([k, p]) => `<tr><td>${esc(p.ar)}</td><td>${p.maxClients ?? 'بلا حد'}</td></tr>`).join('')}</table>
     </div>`;
   $('#licBtn', main).onclick = async () => {
-    try { const l = await api('license:activate', $('#licKey', main).value); toast(`فُعّل الترخيص: ${l.plan}`); await refreshSidebar(); render(); } catch (e) { fail(e); }
+    try { const l = await api('license:activate', $('#licKey', main).value); toast(`فُعّل الترخيص: ${l.plan}`); await refreshSidebar(); await refreshOwnerNav(); render(); } catch (e) { fail(e); }
   };
   await updateCard(main);
+  refreshOwnerNav();
 }
 
 // ===== صفحة الإيميل =====
@@ -1460,4 +1463,58 @@ async function editEmployee(c, e) {
     { name: 'active', label: 'موظف حالي', type: 'checkbox', value: !!e.active }] });
   if (!v) return;
   try { await api('payroll:saveEmployee', c.id, { ...v, id: e.id }); toast('حُفظ الموظف'); render(); } catch (err) { fail(err); }
+}
+
+// ===== إصدار التراخيص — يظهر لصاحب التطبيق فقط =====
+async function refreshOwnerNav() {
+  try { const o = await api('owner:state'); $('#navOwner').classList.toggle('hidden', !o.owner); } catch (_) {}
+}
+async function renderOwner(main) {
+  const o = await api('owner:state');
+  if (!o.owner) { main.innerHTML = '<div class="empty">هذه الصفحة لصاحب التطبيق فقط</div>'; return; }
+  const list = await api('owner:list');
+  const planName = { starter: 'Starter — 5 عملاء', pro: 'Pro — 25 عميلاً', office: 'Office — بلا حد' };
+  const today = new Date().toISOString().slice(0, 10);
+  main.innerHTML = `<h2>إصدار تراخيص للعملاء</h2>
+    <div class="card" style="max-width:820px">
+      <div class="kv"><span>المفتاح الخاص</span><span>${o.keyLoaded ? '<span class="pill approved">محمّل لهذه الجلسة</span>' : '<span class="pill review">غير محمّل</span>'}</span></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="ghost" id="ow_key">${o.keyLoaded ? 'تغيير ملف المفتاح' : 'اختيار ملف المفتاح الخاص (.pem)'}</button>
+        ${o.keyLoaded ? '<button class="ghost" id="ow_forget">إزالته من الذاكرة</button>' : ''}</div>
+      <div class="muted" style="font-size:12px;margin-top:8px">الملف يُقرأ من جهازك ويبقى في الذاكرة فقط حتى تقفل التطبيق. لا يُنسخ ولا يُرفع.</div>
+    </div>
+    <div class="card" style="max-width:820px;margin-top:14px">
+      <b>ترخيص جديد</b>
+      <div class="grid2" style="margin-top:8px">
+        <div><label>اسم العميل / المكتب</label><input id="ow_name"></div>
+        <div><label>الإيميل</label><input id="ow_email" dir="ltr"></div>
+        <div><label>الخطة</label><select id="ow_plan">${Object.entries(planName).map(([k, v]) => `<option value="${k}" ${k === 'pro' ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div><label>المدة</label><select id="ow_months"><option value="1">شهر</option><option value="3">3 أشهر</option><option value="6">6 أشهر</option><option value="12" selected>سنة</option><option value="24">سنتان</option><option value="0">بلا انتهاء</option></select></div>
+        <div style="grid-column:1/-1"><label>ملاحظة (مثلاً: دفع 199 € بتاريخ ...)</label><input id="ow_note"></div>
+      </div>
+      <button id="ow_issue" style="margin-top:10px" ${o.keyLoaded ? '' : 'disabled'}>إصدار المفتاح</button>
+      <div id="ow_out"></div>
+    </div>
+    <h3>التراخيص المُصدرة (${list.length})</h3>
+    ${list.length ? `<table><tr><th>العميل</th><th>الإيميل</th><th>الخطة</th><th>ينتهي</th><th>الحالة</th><th>أُرسل</th><th></th></tr>
+    ${list.map((r) => `<tr><td class="notr"><b>${esc(r.name)}</b>${r.note ? `<div class="muted" style="font-size:12px">${esc(r.note)}</div>` : ''}</td><td class="num notr">${esc(r.email || '')}</td>
+      <td>${esc(r.plan)}</td><td class="num">${esc(r.expires || 'بلا انتهاء')}</td>
+      <td>${!r.expires || r.expires >= today ? '<span class="pill approved">ساري</span>' : '<span class="pill rejected">منتهٍ</span>'}</td>
+      <td class="num">${esc((r.sent_at || '').slice(0, 10))}</td>
+      <td style="white-space:nowrap"><button class="small ghost" data-owcopy="${esc(r.id)}">نسخ المفتاح</button> ${r.email ? `<button class="small ghost" data-owsend="${esc(r.id)}">إرسال بالإيميل</button>` : ''}</td></tr>`).join('')}</table>`
+      : '<div class="empty">لم تُصدر تراخيص بعد</div>'}
+    <div class="muted" style="font-size:12px;margin-top:8px">للتجديد: أصدر مفتاحاً جديداً لنفس العميل بمدة جديدة، ويفعّله فوق القديم. هذه الصفحة لا تظهر للعملاء أبداً.</div>`;
+  $('#ow_key').onclick = async () => { try { if (await api('owner:loadKey')) { toast('حُمّل المفتاح الخاص'); render(); } } catch (err) { fail(err); } };
+  if ($('#ow_forget')) $('#ow_forget').onclick = async () => { await api('owner:forgetKey'); render(); };
+  $('#ow_issue').onclick = async () => {
+    try {
+      const r = await api('owner:issue', { name: $('#ow_name').value, email: $('#ow_email').value, plan: $('#ow_plan').value, months: $('#ow_months').value, note: $('#ow_note').value });
+      try { await navigator.clipboard.writeText(r.key); } catch (_) {}
+      toast('صدر المفتاح ونُسخ');
+      await renderOwner(main);
+      $('#ow_out').innerHTML = `<div class="msg info" style="margin-top:10px">مفتاح <b class="notr">${esc(r.name)}</b> (نُسخ تلقائياً):<textarea readonly dir="ltr" style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(r.key)}</textarea></div>`;
+    } catch (err) { fail(err); }
+  };
+  main.querySelectorAll('[data-owcopy]').forEach((b) => { b.onclick = async () => { const r = list.find((x) => x.id === b.dataset.owcopy); try { await navigator.clipboard.writeText(r.license_key); toast('نُسخ المفتاح'); } catch (err) { fail(err); } }; });
+  main.querySelectorAll('[data-owsend]').forEach((b) => { b.onclick = async () => { try { await api('owner:send', b.dataset.owsend); toast('أُرسل المفتاح للعميل'); render(); } catch (err) { fail(err); } }; });
 }

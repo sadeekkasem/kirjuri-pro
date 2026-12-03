@@ -136,6 +136,11 @@ module.exports = async function smoke(win, folders) {
     await setv('#f_username', 'maria'); await setv('#f_display', 'Maria Korhonen');
     await setv('#f_password', 'maria-salasana'); await click('#m_ok'); await wait(1200);
     await shot('17_users');
+    // 0.8: صفحة إصدار التراخيص للمالك
+    await js(`return (await window.kj.call('license:activate', 'KJR1-eyJpZCI6IjJmOGUxZjU1N2RlNCIsIm5hbWUiOiJTYWRlZWsgVHJhYmxzaWEiLCJlbWFpbCI6InNhZGVlay5sYXNrdUBnbWFpbC5jb20iLCJwbGFuIjoib2ZmaWNlIiwiZXhwaXJlcyI6bnVsbCwiaXNzdWVkIjoiMjAyNi0xMi0wMiJ9.-wBk1ClYwTXxGD_kQST8RPRC31sklzUN6n-5V-kUvyQA9tNWcPfKWI_AUHsx8pr3qPfOTKd-BPbMaZIkkyd1AA')).ok`);
+    await click('[data-nav="license"]'); await wait(800);
+    await click('[data-nav="owner"]'); await wait(1000);
+    await shot('18_owner');
     await click('[data-nav="email"]'); await wait(1200);
     await js(`document.querySelector('input[name="e_auth"][value="ms"]').click()`); await wait(300); await shot('06b2_email_ms'); await js(`document.querySelector('input[name="e_auth"][value="password"]').click()`);
     await shot('06b_email');
