@@ -1257,7 +1257,7 @@ function showUpdate(u) {
 }
 if (window.kj.onUpdate) window.kj.onUpdate(showUpdate);
 function renderUpdateCard(box, u) {
-  const st = { idle: '—', checking: 'جارٍ التحقق...', downloading: `يجري التنزيل ${u.percent || 0}%`, ready: `التحديث ${u.version} جاهز للتثبيت`, latest: 'لديك أحدث نسخة', error: 'تعذّر التحقق: ' + (u.error || '') }[u.state] || u.state;
+  const st = { idle: '—', verifying: 'جارٍ التحقق من توقيع التحديث...', checking: 'جارٍ التحقق...', downloading: `يجري التنزيل ${u.percent || 0}%`, ready: `التحديث ${u.version} جاهز للتثبيت`, latest: 'لديك أحدث نسخة', error: 'تعذّر التحقق: ' + (u.error || '') }[u.state] || u.state;
   box.innerHTML = `<b>التحديثات</b>
     <div class="kv"><span>النسخة الحالية</span><span class="num">${esc(u.current || '')}</span></div>
     <div class="kv"><span>الحالة</span><span>${esc(u.enabled === false ? 'التحديث التلقائي يعمل في النسخة المثبّتة فقط' : st)}</span></div>

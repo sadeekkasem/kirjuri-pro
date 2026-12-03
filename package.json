@@ -1,11 +1,11 @@
 {
   "name": "kirjuri-pro",
-  "version": "0.8.3",
-  "description": "Kirjuri Pro - تطبيق المحاسب الذكي",
+  "version": "0.9.0",
+  "description": "Kirjuri Pro - accounting assistant for accountants",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/core.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/phase4.test.js && node test/phase5.test.js && node test/phase6.test.js && node test/phase7.test.js && node test/phase8.test.js",
+    "test": "node test/core.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/phase4.test.js && node test/phase5.test.js && node test/phase6.test.js && node test/phase7.test.js && node test/phase8.test.js && node test/phase9.test.js",
     "dist": "electron-builder --win",
     "release": "electron-builder --win nsis --x64 --publish always"
   },
@@ -20,8 +20,8 @@
     "sql.js": "^1.10.3"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "fi.kirjuri.pro",
@@ -37,14 +37,19 @@
       ],
       "icon": "build/icon.ico",
       "signAndEditExecutable": true,
-      "artifactName": "Kirjuri-Pro-Setup-${version}.${ext}"
+      "artifactName": "Kirjuri-Pro-Setup-${version}.${ext}",
+      "legalTrademarks": "Kirjuri Pro"
     },
     "asarUnpack": [
       "node_modules/sql.js/dist/*.wasm"
     ],
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "!**/node_modules/sql.js/dist/!(sql-wasm.js|sql-wasm.wasm)",
+      "!**/node_modules/**/{test,tests,__tests__,docs,doc,example,examples,benchmark}/**",
+      "!**/node_modules/**/*.{md,markdown,map,ts,flow}",
+      "!**/node_modules/**/{CHANGELOG*,HISTORY*,AUTHORS*,.github,.eslintrc*,.prettierrc*,tsconfig*.json}"
     ],
     "nsis": {
       "oneClick": false,
@@ -57,7 +62,13 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "language": "1035",
-      "multiLanguageInstaller": true
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "en_US",
+        "fi_FI"
+      ],
+      "license": "build/license.txt",
+      "unicode": true
     },
     "directories": {
       "buildResources": "build",
@@ -70,6 +81,27 @@
         "repo": "kirjuri-pro-updates",
         "releaseType": "release"
       }
-    ]
-  }
+    ],
+    "copyright": "Copyright © 2026 Sadeek Trablsia",
+    "electronLanguages": [
+      "en-US",
+      "fi",
+      "ar"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": true
+    },
+    "afterAllArtifactBuild": "build/sign-update.js"
+  },
+  "author": {
+    "name": "Sadeek Trablsia",
+    "email": "sadeek.lasku@gmail.com"
+  },
+  "homepage": "https://github.com/sadeekkasem/kirjuri-pro-updates"
 }

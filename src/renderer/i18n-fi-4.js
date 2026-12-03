@@ -1,6 +1,11 @@
 // قاموس الواجهة الفنلندية — الجزء 4 (الرواتب والمستخدمون، 0.7)
 window.KJ_FI = Object.assign(window.KJ_FI || {}, {
   'صافي الراتب': 'Nettopalkka',
+  'جارٍ التحقق من توقيع التحديث': 'Tarkistetaan päivityksen allekirjoitusta',
+  'ملف التحديث لا يطابق التوقيع': 'Päivitystiedosto ei vastaa allekirjoitusta',
+  'توقيع التحديث غير صحيح': 'Päivityksen allekirjoitus ei kelpaa',
+  'التحديث بلا توقيع صالح': 'Päivityksellä ei ole kelvollista allekirjoitusta',
+  'رُفض التحديث': 'Päivitys hylätty',
   'إن لم يكن الترخيص قد انتهى، تبدأ المدة الجديدة من': 'Jos lisenssi on vielä voimassa, uusi kausi alkaa',
   'فلا يخسر العميل أيامه': 'joten asiakas ei menetä päiviään',
   'إرسال المفتاح الجديد للعميل بالإيميل؟': 'Lähetetäänkö uusi avain asiakkaalle sähköpostilla?',

@@ -95,6 +95,12 @@ async function autoChase() {
 
 function afterUnlock() {
   folders.ensure(store.listClients());
+  try {
+    require('./core/trial').anchorTrial(store, [
+      path.join(process.env.LOCALAPPDATA || app.getPath('temp'), 'KirjuriPro', '.install'),
+      path.join(folders.root, '.kirjuri'),
+    ]);
+  } catch (e) { console.error('trial', e); }
   try { store.backupTo(folders.p(NAMES.backup)); } catch (e) { console.error('backup', e); }
   intake.flushWaiting();
   intake.scanInbox();
@@ -156,12 +162,31 @@ function startUpdater() {
   if (!app.isPackaged) return;
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch (_) { return; }
   updater.autoDownload = true;
-  updater.autoInstallOnAppQuit = true;
+  updater.autoInstallOnAppQuit = false; // لا يُثبَّت شيء قبل التحقق من التوقيع
   updater.on('checking-for-update', () => { Object.assign(UPD, { state: 'checking', error: null }); sendUpdate(); });
   updater.on('update-available', (i) => { Object.assign(UPD, { state: 'downloading', version: i.version, percent: 0 }); sendUpdate(); });
   updater.on('update-not-available', () => { Object.assign(UPD, { state: 'latest', checked: new Date().toISOString() }); sendUpdate(); });
   updater.on('download-progress', (p) => { UPD.percent = Math.round(p.percent || 0); sendUpdate(); });
-  updater.on('update-downloaded', (i) => { Object.assign(UPD, { state: 'ready', version: i.version, percent: 100 }); sendUpdate(); });
+  updater.on('update-downloaded', async (i) => {
+    Object.assign(UPD, { state: 'verifying', version: i.version }); sendUpdate();
+    try {
+      const { net } = require('electron');
+      const SIG = require('./core/updsig');
+      const url = `https://github.com/sadeekkasem/kirjuri-pro-updates/releases/download/v${i.version}/Kirjuri-Pro-Setup-${i.version}.exe.sig.json`;
+      const res = await net.fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('التحديث بلا توقيع صالح');
+      await SIG.verifyUpdate(i.downloadedFile, i.version, await res.json());
+      UPD.verified = i.version;
+      updater.autoInstallOnAppQuit = true;
+      Object.assign(UPD, { state: 'ready', percent: 100, error: null });
+    } catch (e) {
+      updater.autoInstallOnAppQuit = false;
+      try { fs.unlinkSync(i.downloadedFile); } catch (_) {}
+      Object.assign(UPD, { state: 'error', error: 'رُفض التحديث: ' + e.message });
+      console.error('update verify', e);
+    }
+    sendUpdate();
+  });
   updater.on('error', (e) => {
     const m = String((e && e.message) || e);
     if (/No published versions|404|latest\.yml/i.test(m)) Object.assign(UPD, { state: 'latest', error: null, checked: new Date().toISOString() });
@@ -217,7 +242,7 @@ h('auth:unlock', (pw, username) => {
 h('users:me', () => store.user);
 h('app:updateStatus', () => ({ ...UPD, current: app.getVersion(), enabled: !!updater }));
 h('app:checkUpdate', async () => { if (!updater) throw new Error('التحديث التلقائي يعمل في النسخة المثبّتة فقط'); await updater.checkForUpdates().catch(() => {}); return { ...UPD, current: app.getVersion(), enabled: true }; });
-h('app:installUpdate', () => { if (!updater || UPD.state !== 'ready') throw new Error('لا يوجد تحديث جاهز'); setImmediate(() => updater.quitAndInstall(false, true)); return true; });
+h('app:installUpdate', () => { if (!updater || UPD.state !== 'ready' || UPD.verified !== UPD.version) throw new Error('لا يوجد تحديث جاهز'); setImmediate(() => updater.quitAndInstall(false, true)); return true; });
 h('users:list', () => store.listUsers());
 h('users:add', (u) => { store.addUser(u); return true; });
 h('users:update', (name, patch) => { store.updateUser(name, patch); return true; });
@@ -727,12 +752,18 @@ h('reports:get', (clientId, kind, from, to) => {
   if (kind === 'vat') return ledger.vatSummary(clientId, from, to);
   throw new Error('تقرير غير معروف');
 });
+// خلية CSV آمنة: نص يبدأ بـ = + - @ يُعامل في Excel كمعادلة، فنسبقه بعلامة '
+function csvCell(v) {
+  let t = String(v ?? '');
+  if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t;
+  return `"${t.replace(/"/g, '""')}"`;
+}
 h('reports:saveCsv', (clientId, name, rows) => {
   const client = store.getClient(clientId);
   const dir = folders.reportsDir(client.folder, new Date().getFullYear());
   fs.mkdirSync(dir, { recursive: true });
-  const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
-  const file = path.join(dir, `${name}.csv`);
+  const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  const file = path.join(dir, `${String(name || 'raportti').replace(/[^\w\-. äöåÄÖÅ\u0600-\u06FF]+/g, '_').slice(0, 80)}.csv`);
   fs.writeFileSync(file, csv);
   revealForUser(file);
   return file;

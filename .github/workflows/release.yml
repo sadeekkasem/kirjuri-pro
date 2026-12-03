@@ -1,10 +1,15 @@
-# يبني ملف التثبيت على Windows وينشره في مستودع التحديثات العام
-# التشغيل: ادفع وسماً مثل v0.8.0  (git tag v0.8.0 && git push --tags)  أو من تبويب Actions يدوياً
+# يبني ملف التثبيت على Windows، يوقّع التحديث، وينشره في مستودع التحديثات العام
+# التشغيل: من تبويب Actions ← Release ← Run workflow  (اختر publish=false لبناء تجريبي خاص)
 name: Release
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish to kirjuri-pro-updates'
+        type: boolean
+        default: true
 
 jobs:
   windows:
@@ -12,7 +17,7 @@ jobs:
     permissions:
       contents: write
     env:
-      HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
+      DO_PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,26 +26,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Build (and publish if token exists)
+      - name: Build, sign update, publish
+        if: ${{ env.DO_PUBLISH == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          if [ -n "$GH_TOKEN" ]; then npx electron-builder --win nsis --x64 --publish always
-          else npx electron-builder --win nsis --x64 --publish never; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kirjuri-installer
-          path: |
-            dist/*.exe
-            dist/*.blockmap
-            dist/latest.yml
-          retention-days: 14
-      - name: Private build release (when no RELEASES_TOKEN)
-        if: ${{ env.HAS_TOKEN != 'true' }}
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN missing"; exit 1; fi
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "UPDATE_SIGNING_KEY missing — refusing to publish unsigned update"; exit 1; fi
+          npx electron-builder --win nsis --x64 --publish always
+      - name: Private test build
+        if: ${{ env.DO_PUBLISH != 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
+          npx electron-builder --win nsis --x64 --publish never
           V=$(node -p "require('./package.json').version")
-          gh release create "build-$V-${{ github.run_number }}" dist/*.exe dist/latest.yml --prerelease --title "Build $V (#${{ github.run_number }})" --notes "Private test build" --repo "${{ github.repository }}"
+          gh release create "build-$V-${{ github.run_number }}" dist/*.exe dist/latest.yml $(ls dist/*.sig.json 2>/dev/null) --prerelease --title "Test build $V (#${{ github.run_number }})" --notes "Private test build" --repo "${{ github.repository }}"

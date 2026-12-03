@@ -1,0 +1,34 @@
+KIRJURI PRO — KÄYTTÖEHDOT JA TIETOSUOJA / TERMS OF USE AND PRIVACY
+Copyright (c) 2026 Sadeek Trablsia. Kaikki oikeudet pidätetään / All rights reserved.
+
+SUOMEKSI
+
+1. Lisenssi
+Ohjelmaa saa käyttää 30 päivän kokeilujakson ajan maksutta. Sen jälkeen käyttö edellyttää voimassa olevaa lisenssiavainta. Lisenssiavain on henkilökohtainen, eikä sitä saa luovuttaa tai julkaista. Ohjelmaa ei saa purkaa, muokata eikä myydä edelleen.
+
+2. Vastuu
+Ohjelma on kirjanpidon apuväline. Käyttäjä vastaa kirjausten, veroilmoitusten, palkkalaskelmien ja tilinpäätösten oikeellisuudesta sekä niiden tarkastamisesta ennen ilmoittamista. Tekijä ei vastaa välillisistä vahingoista, menetetyistä tiedoista tai viranomaisseuraamuksista. Ohjelma toimitetaan sellaisenaan.
+
+3. Tietosuoja
+- Kirjanpitotiedot tallennetaan vain tälle tietokoneelle salattuna (AES-256). Tekijä ei saa niitä.
+- Tekoälylukua käytettäessä tositteen kuva lähetetään käyttäjän itse valitsemalle palvelulle (Anthropic Claude tai Google Gemini) käyttäjän omalla avaimella. Avustajalle lähetetään vain yhteenvetolukuja.
+- Sähköposti luetaan ja lähetetään käyttäjän omalla sähköpostitilillä.
+- Ohjelma tarkistaa päivitykset GitHubista. Muuta tietoa ei lähetetä.
+- Raportit ja PDF-tiedostot tallennetaan työpöydän Kirjuri-kansioon salaamattomina. Suosittelemme laitteen levyn salausta (BitLocker).
+
+ENGLISH
+
+1. License
+You may use the software free of charge for a 30-day trial. After that a valid license key is required. The license key is personal and may not be shared or published. You may not decompile, modify or resell the software.
+
+2. Liability
+The software is a bookkeeping aid. The user is responsible for the correctness of postings, tax returns, payslips and financial statements and for checking them before filing. The author is not liable for indirect damages, lost data or penalties. The software is provided "as is".
+
+3. Privacy
+- Accounting data is stored only on this computer, encrypted (AES-256). The author never receives it.
+- When AI reading is used, the document image is sent to the provider the user chooses (Anthropic Claude or Google Gemini) using the user's own key. Only aggregated figures are sent to the assistant.
+- Email is read and sent with the user's own email account.
+- The software checks GitHub for updates. No other data is sent.
+- Reports and PDFs are saved unencrypted in the Kirjuri folder on the desktop. Disk encryption (BitLocker) is recommended.
+
+Yhteys / Contact: sadeek.lasku@gmail.com
