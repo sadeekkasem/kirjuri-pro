@@ -9,6 +9,8 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,3 +34,12 @@ jobs:
             dist/*.blockmap
             dist/latest.yml
           retention-days: 14
+      - name: Private build release (when no RELEASES_TOKEN)
+        if: ${{ env.HAS_TOKEN != 'true' }}
+        shell: bash
+        env:
+          HAS_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release create "build-$V-${{ github.run_number }}" dist/*.exe dist/latest.yml --prerelease --title "Build $V (#${{ github.run_number }})" --notes "Private test build" --repo "${{ github.repository }}"
