@@ -30,12 +30,12 @@ function fileRead(f) { try { return unpack(fs.readFileSync(f, 'utf8')); } catch 
 function fileWrite(f, v) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, v); } catch (_) {} }
 
 // files: مسارات إضافية خارج مجلد بيانات التطبيق
-function anchorTrial(store, files = [], today = new Date().toISOString().slice(0, 10)) {
-  const cands = [store.getSetting('trial_start'), regRead(), ...files.map(fileRead)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d <= today);
+function anchorTrial(store, files = [], today = new Date().toISOString().slice(0, 10), { registry = true } = {}) {
+  const cands = [store.getSetting('trial_start'), registry ? regRead() : null, ...files.map(fileRead)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && d <= today);
   const start = cands.length ? cands.sort()[0] : today;
   const v = pack(start);
   if (store.getSetting('trial_start') !== start) store.setSetting('trial_start', start);
-  regWrite(v);
+  if (registry) regWrite(v);
   for (const f of files) fileWrite(f, v);
   return start;
 }

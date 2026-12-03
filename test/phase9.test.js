@@ -39,13 +39,13 @@ const T = require('../src/core/trial');
   const files = [path.join(dir, 'a', '.install'), path.join(dir, 'b', '.kirjuri')];
   const mk = (v) => { const m = { trial_start: v }; return { getSetting: (k) => m[k], setSetting: (k, x) => { m[k] = x; }, m }; };
   const s1 = mk('2026-10-01');
-  assert.strictEqual(T.anchorTrial(s1, files, '2026-12-03'), '2026-10-01');
+  assert.strictEqual(T.anchorTrial(s1, files, '2026-12-03', { registry: false }), '2026-10-01');
   const fresh = mk(undefined); // المستخدم حذف مجلد البيانات
-  assert.strictEqual(T.anchorTrial(fresh, files, '2026-12-03'), '2026-10-01');
+  assert.strictEqual(T.anchorTrial(fresh, files, '2026-12-03', { registry: false }), '2026-10-01');
   assert.strictEqual(fresh.m.trial_start, '2026-10-01');
   fs.writeFileSync(files[0], '2026-12-01.0000000000000000'); fs.writeFileSync(files[1], 'garbage');
   const s3 = mk(undefined);
-  assert.strictEqual(T.anchorTrial(s3, files, '2026-12-03'), '2026-12-03'); // قيم معدّلة يدوياً تُتجاهل
+  assert.strictEqual(T.anchorTrial(s3, files, '2026-12-03', { registry: false }), '2026-12-03'); // قيم معدّلة يدوياً تُتجاهل
   assert.strictEqual(T.unpack(T.pack('2026-01-02')), '2026-01-02');
   console.log('✓ بداية التجربة محفوظة في أكثر من مكان وموقّعة');
   console.log('\nكل اختبارات 0.9 نجحت');
