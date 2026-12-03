@@ -1,0 +1,75 @@
+{
+  "name": "kirjuri-pro",
+  "version": "0.8.0",
+  "description": "Kirjuri Pro - تطبيق المحاسب الذكي",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/core.test.js && node test/phase2.test.js && node test/phase3.test.js && node test/phase4.test.js && node test/phase5.test.js && node test/phase6.test.js && node test/phase7.test.js",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win nsis --x64 --publish always"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "electron-updater": "^6.8.11",
+    "fast-xml-parser": "^5.12.1",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.1",
+    "nodemailer": "^10.6.2",
+    "qrcode": "^1.5.4",
+    "sql.js": "^1.10.3"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "fi.kirjuri.pro",
+    "productName": "Kirjuri Pro",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true,
+      "artifactName": "Kirjuri-Pro-Setup-${version}.${ext}"
+    },
+    "asarUnpack": [
+      "node_modules/sql.js/dist/*.wasm"
+    ],
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kirjuri Pro",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "language": "1035",
+      "multiLanguageInstaller": true
+    },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "sadeekkasem",
+        "repo": "kirjuri-pro-updates",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
